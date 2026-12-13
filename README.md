@@ -4,15 +4,17 @@ A local batch data engineering project that moves cleaned Zomato CSV data from M
 
 > This repository contains code and documentation only. The source dataset, MinIO objects, and PostgreSQL database are not included.
 
+> **Project scope:** This version demonstrates a local batch data pipeline and analytics. It does not include a hosted cloud deployment or an AI/LLM feature.
+
 ## Architecture
 
-![Workflow diagram showing source CSVs flowing through MinIO, PostgreSQL staging and typed warehouse tables, then into read-only analytics and dashboards. It also shows the external cleaning step and how unmatched menu rows are handled.](outputs/zomato-workflow.png)
+![Workflow diagram showing source CSVs flowing through MinIO, local cleaning, PostgreSQL staging and typed warehouse tables, then into read-only analytics and dashboards. It also shows how unmatched menu rows are handled.](outputs/zomato-workflow.png)
 
-The repository does not include the raw-to-processed cleaning job. It expects the cleaned CSV objects to be present in MinIO's `processed` bucket.
+The repository includes a cleaner for the expected seven-file CSV layout. It writes standardized copies, keeps every row for audit, and leaves original input files and MinIO `raw` objects unchanged.
 
 ## Dataset source and credit
 
-The Zomato dataset used for this project was supplied in this [Google Drive folder](https://drive.google.com/drive/folders/1_dwsOGOMeiklN4Xi6_wAJoQ7-OuKLnQM). The CSV files are kept outside this repository because of their size. Please follow the dataset's original license and sharing terms when downloading or redistributing it.
+The Zomato dataset used for this project was supplied in this [Google Drive folder](https://drive.google.com/drive/folders/1_dwsOGOMeiklN4Xi6_wAJoQ7-OuKLnQM). The CSV files are kept outside this repository because of their size. Access depends on the folder's Google Drive sharing settings; make sure the intended audience can open it. Please follow the dataset's original license and sharing terms when downloading or redistributing it.
 
 ## What is included
 
@@ -20,6 +22,7 @@ The Zomato dataset used for this project was supplied in this [Google Drive fold
 - A staging loader with a read-only preview by default. Applying it replaces rows only in the seven `stg_*` tables, within one transaction.
 - A typed warehouse refresh with a read-only preview by default. Applying it replaces rows only in the seven project-owned `zomato_*` tables, within one transaction.
 - A read-only warehouse verifier for row counts, primary and foreign keys, and the typed model's privacy rules.
+- A CSV cleaning step and preview-first MinIO uploader, with a small synthetic end-to-end demo.
 - Read-only analytics queries and a script that regenerates the dashboard from PostgreSQL.
 - Data quality and warehouse design notes.
 
@@ -33,10 +36,35 @@ The processed menu data contains 273 rows whose restaurant ID has no match. Thos
 
 - Windows with Docker Desktop using the WSL 2 backend, or another Docker Compose environment.
 - Python 3.14 or a compatible Python version for the dependencies in `requirements.txt`.
-- PostgreSQL and a `zomato_dw` database. The project table definitions are in [`sql/bootstrap.sql`](sql/bootstrap.sql).
-- The cleaned CSV dataset, provided separately and placed in MinIO `processed` using the object names expected by `scripts/load_zomato_staging.py`.
+- For the full dataset: PostgreSQL and a `zomato_dw` database. The project table definitions are in [`sql/bootstrap.sql`](sql/bootstrap.sql).
+- For the full dataset: the CSV source files, provided separately. A small synthetic dataset is included for the self-contained demo below.
 
 The repository does not include the source dataset or a PostgreSQL database. You need to create the `zomato_dw` database separately; `sql/bootstrap.sql` creates the seven staging and seven typed project tables inside it. It only creates missing tables and does not change existing tables.
+
+## Run a self-contained demo
+
+The demo uses four synthetic orders and a separate MinIO/PostgreSQL stack. It does not use your full dataset, your `.env` settings, or your existing PostgreSQL database. The demo containers use their own local-only ports (`19000`, `19001`, and `55432`) and named volumes.
+
+From a fresh clone, create the Python environment, install dependencies, and start Docker Desktop:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Then run this from PowerShell in the project folder:
+
+```powershell
+.\scripts\run_demo.ps1
+```
+
+The script prepares the sample CSVs, puts them into the demo MinIO buckets, loads the isolated `zomato_demo` database, runs the warehouse verifier, then starts Streamlit at [http://127.0.0.1:18501](http://127.0.0.1:18501). The sample includes one menu row with an unknown restaurant ID so the mismatch handling appears in the load summary. The verifier checks all 14 tables and 28 warehouse conditions; a successful demo ends with `Verification passed: 28 checks`. Press **Ctrl+C** to stop Streamlit. To stop only the demo containers while keeping their demo data, run:
+
+```powershell
+docker compose -f compose.demo.yaml down
+```
+
+These containers and volumes are separate from the regular MinIO Compose stack and from PostgreSQL on port `5432`.
 
 ## Local setup
 
@@ -86,6 +114,30 @@ From PowerShell in the cloned project folder:
    PostgreSQL scripts read `ZOMATO_PG_*` values from `.env`. They prompt for the database password if `ZOMATO_PG_PASSWORD` is blank.
 
 ## Run the pipeline
+
+### Prepare the full dataset
+
+Download the seven CSV files from the [dataset folder](https://drive.google.com/drive/folders/1_dwsOGOMeiklN4Xi6_wAJoQ7-OuKLnQM) into `data/source/`, using the filenames `food.csv`, `restaurant.csv`, `menu.csv`, `users.csv`, `reviews.csv`, `orders.csv`, and `order_items.csv`. Upload the originals to MinIO `raw` with a read-only preview first:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\upload_minio_csvs.py --directory data\source --bucket raw
+```
+
+When the preview is correct, add `--apply` to upload. Then create cleaned copies and a data quality report:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\clean_zomato_data.py
+```
+
+The cleaner checks the expected headers and row shape, trims whitespace, turns common missing-value markers (`--`, `null`, `none`, `n/a`, and `na`) into empty fields, and reports unmatched menu IDs. It writes to `data/processed/` and does not edit the input files or remove mismatched menu rows. Upload the cleaned copies to MinIO `processed`, again previewing first:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\upload_minio_csvs.py --directory data\processed --bucket processed
+```
+
+When the preview is correct, add `--apply` to each command to upload. If any destination object already exists, the script stops without replacing it. Add `--overwrite` only when replacing those exact dataset objects is intentional. This uploader changes only the named MinIO objects; it does not delete source files.
+
+### Load and verify the warehouse
 
 The default staging command is a read-only preview. It checks the processed CSV objects, headers, row counts, and menu ID mismatches without changing MinIO or PostgreSQL:
 
@@ -152,11 +204,16 @@ The dashboard script opens PostgreSQL in read-only mode. Run it again after a wa
 
 ```text
 compose.yaml                 MinIO service and persistent volume
+compose.demo.yaml            Separate local demo MinIO and PostgreSQL services
 scripts/                     MinIO, staging, warehouse, verification, and dashboard commands
+scripts/run_demo.ps1          Reproducible synthetic end-to-end demo
+scripts/clean_zomato_data.py  Non-destructive CSV cleaning and data quality report
+scripts/upload_minio_csvs.py  Preview-first upload of CSV files to MinIO
 src/                         MinIO client and configuration helpers
 sql/bootstrap.sql            Creates missing staging and typed project tables
 sql/analytics_starter.sql    Read-only analysis queries
 docs/                         Data quality and warehouse notes
+examples/demo/source/         Small synthetic CSV dataset
 outputs/                      Generated dashboard snapshot
 streamlit_app.py               Interactive read-only PostgreSQL dashboard
 ```
@@ -164,7 +221,7 @@ streamlit_app.py               Interactive read-only PostgreSQL dashboard
 ## Data and credentials
 
 - Do not commit `.env`, `.venv`, source CSVs, local reports, or editor settings.
-- The source dataset is not distributed by this repository. Obtain and use it in accordance with its license and terms.
+- The full source dataset is not distributed by this repository. Obtain and use it in accordance with its license and terms; the synthetic demo files are included for reproducibility.
 - The dashboard contains aggregate metrics; it does not include user contact details or review comments.
 - `.env.example` contains placeholders only. Never put real credentials in it.
 

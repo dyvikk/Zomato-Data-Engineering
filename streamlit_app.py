@@ -130,12 +130,13 @@ if order_count == 0:
     st.stop()
 
 st.caption(f"Showing {start_date:%d %b %Y} to {end_date:%d %b %Y} · INR")
-k1, k2, k3, k4, k5 = st.columns(5)
+k1, k2, k3 = st.columns(3)
 k1.metric("Orders", f"{int(order_count):,}")
-k2.metric("Delivered", f"{int(delivered_count):,}", f"{delivered_count / order_count:.1%} of orders")
+k2.metric("Delivery rate", f"{delivered_count / order_count:.1%}")
 k3.metric("Delivered sales", f"₹{float(delivered_sales):,.0f}")
+k4, k5 = st.columns(2)
 k4.metric("Average delivered order", f"₹{float(average_order or 0):,.2f}")
-k5.metric("Average review", f"{float(average_rating):.2f} / 5" if average_rating is not None else "No ratings")
+k5.metric("Average review rating", f"{float(average_rating):.2f} / 5" if average_rating is not None else "No ratings")
 
 left, right = st.columns([1.5, 1])
 with left:

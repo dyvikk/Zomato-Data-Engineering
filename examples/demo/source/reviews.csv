@@ -1,0 +1,4 @@
+review_id,order_id,user_id,restaurant_id,rating,comment,review_date
+7001,5001,101,11,5,Demo review for a delivered order,2025-01-02
+7002,5002,102,22,4,Demo review for another delivered order,2025-01-03
+7003,5004,102,11,3,Demo review for a refunded order,2025-01-05

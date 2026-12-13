@@ -1,0 +1,5 @@
+order_id,order_timestamp,order_date,user_id,r_id,restaurant_city,cuisine,items_count,sales_qty,subtotal,discount,delivery_fee,gst,sales_amount,currency,payment_method,order_status,customer_rating,delivery_time_min
+5001,2025-01-02 12:15:00,2025-01-02,101,11,Bengaluru,North Indian,1,1,500,0,30,25,555,INR,UPI,Delivered,5,32
+5002,2025-01-03 19:20:00,2025-01-03,102,22,Mumbai,South Indian,1,1,280,20,25,14,299,INR,Card,Delivered,4,41
+5003,2025-01-04 20:00:00,2025-01-04,101,22,Mumbai,South Indian,1,1,280,0,25,14,319,INR,UPI,Cancelled,,
+5004,2025-01-05 13:05:00,2025-01-05,102,11,Bengaluru,North Indian,1,1,500,0,30,25,555,INR,Card,Refunded,3,36

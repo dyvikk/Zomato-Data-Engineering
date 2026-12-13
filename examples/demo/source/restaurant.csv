@@ -1,0 +1,3 @@
+id,name,city,rating,cost,cuisine,lic_no,link,address,menu,rating_count_band,rating_count_lower_bound
+11,Demo Spice House,Bengaluru,4.5,₹ 350,North Indian,DEMO-11,https://example.invalid/restaurants/11,Demo Road Bengaluru,Paneer Tikka,100+,100
+22,Sample Dosa Kitchen,Mumbai,4.2,₹ 220,South Indian,DEMO-22,https://example.invalid/restaurants/22,Demo Street Mumbai,Chicken Biryani,50+,50

@@ -1,0 +1,3 @@
+user_id,name,age,gender,marital_status,occupation,monthly_income,educational_qualifications,family_size
+101,Demo Customer A,28,Female,Single,Engineer,50000,Graduate,2
+102,Demo Customer B,34,Male,Married,Teacher,60000,Post Graduate,3

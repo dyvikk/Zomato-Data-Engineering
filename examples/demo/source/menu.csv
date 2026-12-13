@@ -1,0 +1,4 @@
+menu_id,r_id,f_id,cuisine,price
+M001,11,F001,North Indian,250
+M002,22,F002,South Indian,280
+M003,999,F001,North Indian,200

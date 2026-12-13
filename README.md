@@ -2,7 +2,7 @@
 
 A local batch data engineering project that moves cleaned Zomato CSV data from MinIO into a typed PostgreSQL warehouse, then exposes read-only SQL analysis and a refreshable dashboard.
 
-> This repository contains code and documentation only. The source dataset, MinIO objects, and PostgreSQL database are not included.
+> The full source dataset, MinIO objects, and PostgreSQL database are not included. A small synthetic dataset is checked in for the reproducible demo.
 
 > **Project scope:** This version demonstrates a local batch data pipeline and analytics. It does not include a hosted cloud deployment or an AI/LLM feature.
 
@@ -23,6 +23,7 @@ The Zomato dataset used for this project was supplied in this [Google Drive fold
 - A typed warehouse refresh with a read-only preview by default. Applying it replaces rows only in the seven project-owned `zomato_*` tables, within one transaction.
 - A read-only warehouse verifier for row counts, primary and foreign keys, and the typed model's privacy rules.
 - A CSV cleaning step and preview-first MinIO uploader, with a small synthetic end-to-end demo.
+- GitHub Actions checks that compile the Python code and exercise the synthetic dataset cleaner.
 - Read-only analytics queries and a script that regenerates the dashboard from PostgreSQL.
 - Data quality and warehouse design notes.
 
@@ -58,7 +59,13 @@ Then run this from PowerShell in the project folder:
 .\scripts\run_demo.ps1
 ```
 
-The script prepares the sample CSVs, puts them into the demo MinIO buckets, loads the isolated `zomato_demo` database, runs the warehouse verifier, then starts Streamlit at [http://127.0.0.1:18501](http://127.0.0.1:18501). The sample includes one menu row with an unknown restaurant ID so the mismatch handling appears in the load summary. The verifier checks all 14 tables and 28 warehouse conditions; a successful demo ends with `Verification passed: 28 checks`. Press **Ctrl+C** to stop Streamlit. To stop only the demo containers while keeping their demo data, run:
+The script cleans the checked-in sample CSVs, uploads them to isolated MinIO buckets, loads the separate `zomato_demo` database, verifies the warehouse, then starts Streamlit at [http://127.0.0.1:18501](http://127.0.0.1:18501). The sample includes one menu row with an unknown restaurant ID so the pipeline's data-quality handling is visible. The verifier checks all 14 tables and 28 warehouse conditions; a successful run ends with `Verification passed: 28 checks`.
+
+### What the demo shows
+
+The sample has 20 source rows across seven CSVs. One unmatched menu row is retained in the cleaned data and excluded from the warehouse, leaving 19 loaded rows. The dashboard should show four orders, two delivered orders, ₹854 in delivered sales, a ₹427 average delivered order, and a 4.00 average review rating. Its date filter covers January 2025, and its charts show order status, monthly sales, and top cities. The full-dataset dashboard preview is shown [below](#dashboard-preview); the demo dashboard uses these sample metrics.
+
+Press **Ctrl+C** to stop Streamlit. To stop only the demo containers while keeping their demo data, run:
 
 ```powershell
 docker compose -f compose.demo.yaml down
@@ -209,6 +216,8 @@ scripts/                     MinIO, staging, warehouse, verification, and dashbo
 scripts/run_demo.ps1          Reproducible synthetic end-to-end demo
 scripts/clean_zomato_data.py  Non-destructive CSV cleaning and data quality report
 scripts/upload_minio_csvs.py  Preview-first upload of CSV files to MinIO
+tests/                        Automated regression check for the synthetic demo dataset
+.github/workflows/ci.yml      Python compile and demo dataset checks on pushes and pull requests
 src/                         MinIO client and configuration helpers
 sql/bootstrap.sql            Creates missing staging and typed project tables
 sql/analytics_starter.sql    Read-only analysis queries

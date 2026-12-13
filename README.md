@@ -6,19 +6,13 @@ A local batch data engineering project that moves cleaned Zomato CSV data from M
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Raw[Source CSV files] --> RawBucket[MinIO raw bucket]
-    Clean[Cleaned CSV files] --> ProcessedBucket[MinIO processed bucket]
-    ProcessedBucket --> Loader[Python staging loader]
-    Loader --> Stage[(PostgreSQL stg_* tables)]
-    Stage --> Warehouse[Transactional warehouse refresh]
-    Warehouse --> Model[(Seven typed zomato_* tables)]
-    Model --> SQL[Read-only analytics SQL]
-    Model --> Dashboard[Refreshable HTML dashboard]
-```
+![Workflow diagram showing source CSVs flowing through MinIO, PostgreSQL staging and typed warehouse tables, then into read-only analytics and dashboards. It also shows the external cleaning step and how unmatched menu rows are handled.](outputs/zomato-workflow.png)
 
 The repository does not include the raw-to-processed cleaning job. It expects the cleaned CSV objects to be present in MinIO's `processed` bucket.
+
+## Dataset source and credit
+
+The Zomato dataset used for this project was supplied in this [Google Drive folder](https://drive.google.com/drive/folders/1_dwsOGOMeiklN4Xi6_wAJoQ7-OuKLnQM). The CSV files are kept outside this repository because of their size. Please follow the dataset's original license and sharing terms when downloading or redistributing it.
 
 ## What is included
 
@@ -173,3 +167,10 @@ streamlit_app.py               Interactive read-only PostgreSQL dashboard
 - The source dataset is not distributed by this repository. Obtain and use it in accordance with its license and terms.
 - The dashboard contains aggregate metrics; it does not include user contact details or review comments.
 - `.env.example` contains placeholders only. Never put real credentials in it.
+
+## What I learned
+
+- How to organize a local data lake and warehouse flow with MinIO, Docker Compose, and PostgreSQL.
+- Why staging raw values before converting them into typed warehouse tables makes data issues easier to catch.
+- How to preserve source data, record unmatched IDs, and exclude invalid relationships from downstream analysis.
+- How to make refreshes transactional and verify table counts, keys, and relationships with read-only checks.

@@ -131,6 +131,21 @@ It compares all seven staging and typed table counts, checks primary-key uniquen
 
 Run the SQL in [`sql/analytics_starter.sql`](sql/analytics_starter.sql) against the typed warehouse for read-only analysis.
 
+### Dashboard preview
+
+The preview below shows the project’s order and sales metrics, monthly delivered sales, order status breakdown, and average review rating. It is a static screenshot of the HTML dashboard generated from the local warehouse snapshot dated 2026-12-13; it lets visitors preview the results without installing the project. The Streamlit dashboard below reads current aggregate data from PostgreSQL when run locally.
+
+![Zomato analytics dashboard showing order totals, delivered sales, monthly sales, order statuses, and average review rating](outputs/linkedin-dashboard.png)
+
+The project also includes an interactive Streamlit dashboard. It reads aggregated data from PostgreSQL in read-only mode and does not replace the generated HTML dashboard. Start it from PowerShell:
+
+```powershell
+\.venv\Scripts\python.exe -m pip install -r requirements.txt
+\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+```
+
+Streamlit opens the dashboard in your browser. If `ZOMATO_PG_PASSWORD` is blank in `.env`, enter the PostgreSQL password in the dashboard sidebar. Choose a date range, review order and sales charts, and use **Refresh data** after a warehouse refresh. Results are cached for up to five minutes unless refreshed manually.
+
 Regenerate [`outputs/zomato-dashboard.html`](outputs/zomato-dashboard.html) from current database values with:
 
 ```powershell
@@ -149,6 +164,7 @@ sql/bootstrap.sql            Creates missing staging and typed project tables
 sql/analytics_starter.sql    Read-only analysis queries
 docs/                         Data quality and warehouse notes
 outputs/                      Generated dashboard snapshot
+streamlit_app.py               Interactive read-only PostgreSQL dashboard
 ```
 
 ## Data and credentials

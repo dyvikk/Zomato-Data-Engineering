@@ -1,4 +1,4 @@
-# Zomato AI Data Engineering
+# Zomato Data Engineering
 
 A local batch data engineering project that moves cleaned Zomato CSV data from MinIO into a typed PostgreSQL warehouse, then exposes read-only SQL analysis and a refreshable dashboard.
 

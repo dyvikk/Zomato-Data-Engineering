@@ -1,60 +1,100 @@
 # Zomato AI Data Engineering
 
-A local learning project that stores source datasets in MinIO, stages them in PostgreSQL, and builds typed warehouse tables for analysis. Source CSVs and credentials are kept out of Git; the repository contains code, documentation, and a generated analytics overview.
+A local batch data engineering project that moves cleaned Zomato CSV data from MinIO into a typed PostgreSQL warehouse, then exposes read-only SQL analysis and a refreshable dashboard.
 
-## Set up on a new computer
+> This repository contains code and documentation only. The source dataset, MinIO objects, and PostgreSQL database are not included.
 
-1. Install Docker Desktop with the WSL 2 backend, Python, and PostgreSQL.
-2. Clone this repository and open PowerShell in its folder.
-3. Create your private settings file and enter your own MinIO and PostgreSQL credentials:
+## Architecture
+
+```mermaid
+flowchart LR
+    Raw[Source CSV files] --> RawBucket[MinIO raw bucket]
+    Clean[Cleaned CSV files] --> ProcessedBucket[MinIO processed bucket]
+    ProcessedBucket --> Loader[Python staging loader]
+    Loader --> Stage[(PostgreSQL stg_* tables)]
+    Stage --> Warehouse[Transactional warehouse refresh]
+    Warehouse --> Model[(Seven typed zomato_* tables)]
+    Model --> SQL[Read-only analytics SQL]
+    Model --> Dashboard[Refreshable HTML dashboard]
+```
+
+The repository does not include the raw-to-processed cleaning job. It expects the cleaned CSV objects to be present in MinIO's `processed` bucket.
+
+## What is included
+
+- MinIO setup with Docker Compose, a named persistent volume, and an idempotent bucket initializer.
+- A staging loader with a read-only preview by default. Applying it replaces rows only in the seven `stg_*` tables, within one transaction.
+- A typed warehouse refresh with a read-only preview by default. Applying it replaces rows only in the seven project-owned `zomato_*` tables, within one transaction.
+- Read-only analytics queries and a script that regenerates the dashboard from PostgreSQL.
+- Data quality and warehouse design notes.
+
+## Current data snapshot
+
+The local warehouse was verified on 2026-12-13. It contains 10 million orders, including 9,150,122 delivered orders. Delivered sales total ₹4,418,169,887, and the average delivered order is ₹482.85. The dashboard summarizes January 2024 through June 2026.
+
+The processed menu data contains 273 rows whose restaurant ID has no match. Those rows remain in MinIO `raw` and `processed` and are excluded from the warehouse. User email, password, and free-text review comments are excluded from the typed analytics model. See [the data quality report](docs/data-quality-report.md) and [warehouse schema notes](docs/warehouse-schema.md).
+
+## Requirements
+
+- Windows with Docker Desktop using the WSL 2 backend, or another Docker Compose environment.
+- Python 3.14 or a compatible Python version for the dependencies in `requirements.txt`.
+- PostgreSQL and a `zomato_dw` database with the required `stg_*` and `zomato_*` tables.
+- The cleaned CSV dataset, provided separately and placed in MinIO `processed` using the object names expected by `scripts/load_zomato_staging.py`.
+
+**Database bootstrap is not included yet.** The schema notes describe the existing model but are not a SQL file that creates the tables. A fresh clone therefore needs the database tables provisioned separately before the loader and warehouse scripts can run.
+
+## Local setup
+
+From PowerShell in the cloned project folder:
+
+1. Create the local settings file and fill in your own MinIO and PostgreSQL values:
 
    ```powershell
    Copy-Item .env.example .env
    notepad .env
    ```
 
-   Keep `.env` private. The repository ignores it.
-4. Install Python dependencies:
+   Keep `.env` private. It is excluded by `.gitignore`.
+
+2. Create the Python environment and install dependencies:
 
    ```powershell
    py -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-5. Start MinIO and create the expected buckets:
+
+3. Start MinIO and make sure the required buckets exist:
 
    ```powershell
    docker compose up -d
    .\.venv\Scripts\python.exe scripts\initialize_minio_buckets.py
    ```
 
-   MinIO stores data in the named Docker volume `zomato_minio_data` so it persists when the container restarts. This Compose file exposes the console at `http://localhost:9001` and the S3 endpoint at `http://localhost:9000`.
-6. Make sure PostgreSQL is running and the `zomato_dw` database contains the staging and typed tables described in [the warehouse schema notes](docs/warehouse-schema.md). The source CSV dataset is not included here; place it in MinIO's `processed` bucket using the object names expected by `scripts/load_zomato_staging.py`.
+   MinIO data persists in the Docker volume `zomato_minio_data`. The console is at `http://localhost:9001`; the S3 endpoint is `http://localhost:9000`.
 
-> If this computer already has the older `zomato-minio` container running, it uses the same ports and Docker volume as Compose. Do not start a second MinIO against that volume at the same time. Keep using the running service or stop it before switching to Compose.
+   If you already have the original `zomato-minio` container running on this computer, do not start another MinIO instance against the same volume. Continue using the running service or stop it before switching to Compose.
 
-## Check MinIO
+4. Confirm MinIO access:
 
-```powershell
-.\.venv\Scripts\python.exe scripts\verify_minio_connection.py
-```
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\verify_minio_connection.py
+   ```
 
-This read-only check confirms access to the `raw`, `processed`, and `archive` buckets.
+   PostgreSQL scripts read `ZOMATO_PG_*` values from `.env`. They prompt for the database password if `ZOMATO_PG_PASSWORD` is blank.
 
-## Preview and apply data refreshes
+## Run the pipeline
 
-Staging refresh defaults to a read-only preview:
+The default staging command is a read-only preview. It checks the processed CSV objects, headers, row counts, and menu ID mismatches without changing MinIO or PostgreSQL:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\load_zomato_staging.py
 ```
 
-When you intend to replace the seven project staging tables with the processed MinIO data, add `--apply`:
+After reviewing the preview, apply the staging refresh only when you intend to replace rows in the seven `stg_*` tables:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\load_zomato_staging.py --apply
 ```
-
-This replaces rows only in the seven `stg_*` tables, in one transaction. It leaves MinIO objects and the older `dim_*` / `fact_*` tables alone. Menu records with missing restaurant or food IDs are excluded and counted in an audit log.
 
 The typed warehouse refresh also defaults to a read-only preview:
 
@@ -62,19 +102,40 @@ The typed warehouse refresh also defaults to a read-only preview:
 .\.venv\Scripts\python.exe scripts\refresh_zomato_warehouse.py
 ```
 
-To apply changes, use `--apply`. It replaces rows only in the seven project-owned `zomato_*` tables, in a transaction; it does not target staging, MinIO, or legacy tables.
+To refresh the seven `zomato_*` tables from staging, explicitly add `--apply`:
 
-## Refresh the dashboard
+```powershell
+.\.venv\Scripts\python.exe scripts\refresh_zomato_warehouse.py --apply
+```
+
+Both apply operations run transactionally and roll back on error. They do not target the legacy `dim_*` / `fact_*` tables.
+
+## Analytics and dashboard
+
+Run the SQL in [`sql/analytics_starter.sql`](sql/analytics_starter.sql) against the typed warehouse for read-only analysis.
+
+Regenerate [`outputs/zomato-dashboard.html`](outputs/zomato-dashboard.html) from current database values with:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\refresh_zomato_dashboard.py
 ```
 
-This reads PostgreSQL in read-only mode and updates `outputs\zomato-dashboard.html`. Run it again after a warehouse refresh to see the latest order totals, monthly delivered sales, status counts, and review average.
+The dashboard script opens PostgreSQL in read-only mode. Run it again after a warehouse refresh; the page is a generated snapshot and does not update by itself.
 
-## Project notes
+## Repository layout
 
-- See [the data quality report](docs/data-quality-report.md) for the recorded 273 menu-to-restaurant mismatches. They remain in source storage and are excluded downstream.
-- See [read-only starter queries](sql/analytics_starter.sql) for initial analysis.
-- User email/password and review comments are excluded from the typed analytics model.
-- Do not add source data, `.env`, `.venv`, local reports, or editor settings to Git.
+```text
+compose.yaml                 MinIO service and persistent volume
+scripts/                     MinIO, staging, warehouse, and dashboard commands
+src/                         MinIO client and configuration helpers
+sql/analytics_starter.sql    Read-only analysis queries
+docs/                         Data quality and warehouse notes
+outputs/                      Generated dashboard snapshot
+```
+
+## Data and credentials
+
+- Do not commit `.env`, `.venv`, source CSVs, local reports, or editor settings.
+- The source dataset is not distributed by this repository. Obtain and use it in accordance with its license and terms.
+- The dashboard contains aggregate metrics; it does not include user contact details or review comments.
+- `.env.example` contains placeholders only. Never put real credentials in it.

@@ -28,10 +28,10 @@ Created and verified these **new** tables in `zomato_dw`:
 
 Post-commit checks confirmed these row counts, zero unmatched restaurant references in `stg_dim_menu`, and no `email` or `password` columns in `stg_dim_users`. Staging columns are stored as text for a safe first landing; later modeling can cast columns into appropriate types.
 
-The load created only the `stg_` tables. It did not drop, replace, or write to existing tables. It did not change project scripts or MinIO objects. The original ingestion scripts still use `if_exists="replace"` and read from Downloads, so do not run them until they have been safely adapted.
+The initial load created only the `stg_` tables. It did not drop, replace, or write to existing tables, and it did not change MinIO objects. The project now uses `scripts/load_zomato_staging.py`: it previews changes by default, and `--apply` refreshes only the seven `stg_*` tables in one transaction. The older replacement loaders were removed from the repository.
 
 ## Final typed model created (2026-12-13)
 
 Created seven new `zomato_*` tables in `zomato_dw` from the text-based `stg_*` tables. All committed row counts were rechecked after commit and matched expectations. All 17 primary/foreign-key constraints are validated. No pre-existing tables were updated, dropped, or replaced.
 
-The 273 unmatched menu rows remain in MinIO `raw` and `processed` but are absent from `zomato_dim_menu`. Final analytical users omit name/email/password, and final reviews omit free-form comments. For the full typed schema and row counts, see `zomato-final-schema-plan.md`.
+The 273 unmatched menu rows remain in MinIO `raw` and `processed` but are absent from `zomato_dim_menu`. Final analytical users omit name/email/password, and final reviews omit free-form comments. For typed table grains, keys, and row counts, see [warehouse schema notes](warehouse-schema.md).

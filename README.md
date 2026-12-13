@@ -38,10 +38,10 @@ The processed menu data contains 273 rows whose restaurant ID has no match. Thos
 
 - Windows with Docker Desktop using the WSL 2 backend, or another Docker Compose environment.
 - Python 3.14 or a compatible Python version for the dependencies in `requirements.txt`.
-- PostgreSQL and a `zomato_dw` database with the required `stg_*` and `zomato_*` tables.
+- PostgreSQL and a `zomato_dw` database. The project table definitions are in [`sql/bootstrap.sql`](sql/bootstrap.sql).
 - The cleaned CSV dataset, provided separately and placed in MinIO `processed` using the object names expected by `scripts/load_zomato_staging.py`.
 
-**Database bootstrap is not included yet.** The schema notes describe the existing model but are not a SQL file that creates the tables. A fresh clone therefore needs the database tables provisioned separately before the loader and warehouse scripts can run.
+The repository does not include the source dataset or a PostgreSQL database. You need to create the `zomato_dw` database separately; `sql/bootstrap.sql` creates the seven staging and seven typed project tables inside it. It only creates missing tables and does not change existing tables.
 
 ## Local setup
 
@@ -56,14 +56,22 @@ From PowerShell in the cloned project folder:
 
    Keep `.env` private. It is excluded by `.gitignore`.
 
-2. Create the Python environment and install dependencies:
+2. Create the project tables in the existing `zomato_dw` database:
+
+   ```powershell
+   psql -h localhost -U postgres -d zomato_dw -v ON_ERROR_STOP=1 -f sql/bootstrap.sql
+   ```
+
+   Replace the host, user, or database in this command if your PostgreSQL settings differ. If `zomato_dw` does not exist yet, create it first in pgAdmin or with PostgreSQL's `createdb` command. The bootstrap script does not create databases or modify unrelated tables.
+
+3. Create the Python environment and install dependencies:
 
    ```powershell
    py -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-3. Start MinIO and make sure the required buckets exist:
+4. Start MinIO and make sure the required buckets exist:
 
    ```powershell
    docker compose up -d
@@ -74,7 +82,7 @@ From PowerShell in the cloned project folder:
 
    If you already have the original `zomato-minio` container running on this computer, do not start another MinIO instance against the same volume. Continue using the running service or stop it before switching to Compose.
 
-4. Confirm MinIO access:
+5. Confirm MinIO access:
 
    ```powershell
    .\.venv\Scripts\python.exe scripts\verify_minio_connection.py
@@ -128,6 +136,7 @@ The dashboard script opens PostgreSQL in read-only mode. Run it again after a wa
 compose.yaml                 MinIO service and persistent volume
 scripts/                     MinIO, staging, warehouse, and dashboard commands
 src/                         MinIO client and configuration helpers
+sql/bootstrap.sql            Creates missing staging and typed project tables
 sql/analytics_starter.sql    Read-only analysis queries
 docs/                         Data quality and warehouse notes
 outputs/                      Generated dashboard snapshot

@@ -1,6 +1,6 @@
 # Warehouse schema notes
 
-The typed Zomato warehouse was verified locally on 2026-12-13 in the `zomato_dw` database. It consists of seven project-owned `zomato_*` tables. These notes document the deployed model; they are not a SQL bootstrap or migration file.
+The typed Zomato warehouse was verified locally on 2026-12-13 in the `zomato_dw` database. It consists of seven project-owned `zomato_*` tables. The accompanying [`sql/bootstrap.sql`](../sql/bootstrap.sql) creates those tables and the seven all-text staging tables used by the loaders. It creates missing tables only; it does not drop or alter existing tables.
 
 ## Typed warehouse tables
 

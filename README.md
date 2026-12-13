@@ -25,6 +25,7 @@ The repository does not include the raw-to-processed cleaning job. It expects th
 - MinIO setup with Docker Compose, a named persistent volume, and an idempotent bucket initializer.
 - A staging loader with a read-only preview by default. Applying it replaces rows only in the seven `stg_*` tables, within one transaction.
 - A typed warehouse refresh with a read-only preview by default. Applying it replaces rows only in the seven project-owned `zomato_*` tables, within one transaction.
+- A read-only warehouse verifier for row counts, primary and foreign keys, and the typed model's privacy rules.
 - Read-only analytics queries and a script that regenerates the dashboard from PostgreSQL.
 - Data quality and warehouse design notes.
 
@@ -118,6 +119,14 @@ To refresh the seven `zomato_*` tables from staging, explicitly add `--apply`:
 
 Both apply operations run transactionally and roll back on error. They do not target the legacy `dim_*` / `fact_*` tables.
 
+After both refreshes, check the pipeline output with the read-only verifier:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify_warehouse.py
+```
+
+It compares all seven staging and typed table counts, checks primary-key uniqueness and warehouse relationships, and confirms user identifiers and review comments are absent from the typed analytics tables. It exits with status `1` if a check fails and does not modify database rows.
+
 ## Analytics and dashboard
 
 Run the SQL in [`sql/analytics_starter.sql`](sql/analytics_starter.sql) against the typed warehouse for read-only analysis.
@@ -134,7 +143,7 @@ The dashboard script opens PostgreSQL in read-only mode. Run it again after a wa
 
 ```text
 compose.yaml                 MinIO service and persistent volume
-scripts/                     MinIO, staging, warehouse, and dashboard commands
+scripts/                     MinIO, staging, warehouse, verification, and dashboard commands
 src/                         MinIO client and configuration helpers
 sql/bootstrap.sql            Creates missing staging and typed project tables
 sql/analytics_starter.sql    Read-only analysis queries

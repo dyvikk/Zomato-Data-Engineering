@@ -4,7 +4,26 @@ A local batch data engineering project that moves cleaned Zomato CSV data from M
 
 > The full source dataset, MinIO objects, and PostgreSQL database are not included. A small synthetic dataset is checked in for the reproducible demo.
 
+
 > **Project scope:** This version demonstrates a local batch data pipeline and analytics. It does not include a hosted cloud deployment or an AI/LLM feature.
+
+## Client summary
+
+**Warehouse snapshot verified 2026-12-13 · Dashboard period: January 2024–June 2026 · Currency: INR**
+
+[Open the dashboard snapshot](outputs/zomato-dashboard.html) (generated from the local warehouse; the repository does not host a live dashboard).
+
+![Zomato analytics dashboard with order volume, delivered sales, monthly sales, order status, and average review rating](outputs/linkedin-dashboard.png)
+
+### Three findings and recommended actions
+
+| Finding | What it means | Recommended action |
+|---|---|---|
+| **Delivered sales total ₹4.42B.** The warehouse contains 10.0M orders, of which 9.15M (91.5%) were delivered; average delivered order value is ₹482.85. | Delivered orders account for most recorded order activity. | Track delivered order count and average order value by month, city, and cuisine to identify where sales growth is coming from and where it is slowing. |
+| **Monthly delivered sales rose over the dashboard period.** Sales increased from ₹84.3M in Jan 2024 to ₹205.6M in Jun 2026, with a peak of ₹214.8M in May 2026. | The overall series is substantially higher at the end of the period, with a small pullback in the latest month. The data alone does not explain why. | Compare city and cuisine contributions and check seasonal patterns before setting targets or attributing the increase to a specific change. |
+| **8.5% of orders were cancelled or refunded.** This includes 599,251 cancelled and 250,627 refunded orders. | Roughly 1 in 12 recorded orders did not end as delivered. | Break these orders down by month, city, and restaurant, then prioritize the largest contributors for an operational review. |
+
+*Findings are descriptive of the verified warehouse snapshot; they do not establish causes. User contact details and free-text review comments are excluded from the analytics model.*
 
 ## Architecture
 
@@ -186,9 +205,7 @@ Run the SQL in [`sql/analytics_starter.sql`](sql/analytics_starter.sql) against 
 
 ### Dashboard preview
 
-The preview below shows the project’s order and sales metrics, monthly delivered sales, order status breakdown, and average review rating. It is a static screenshot of the HTML dashboard generated from the local warehouse snapshot dated 2026-12-13; it lets visitors preview the results without installing the project. The Streamlit dashboard below reads current aggregate data from PostgreSQL when run locally.
-
-![Zomato analytics dashboard showing order totals, delivered sales, monthly sales, order statuses, and average review rating](outputs/linkedin-dashboard.png)
+The [HTML dashboard snapshot](outputs/zomato-dashboard.html) and its preview are shown in the client summary above. The interactive Streamlit dashboard below reads current aggregate data from PostgreSQL when run locally.
 
 The project also includes an interactive Streamlit dashboard. It reads aggregated data from PostgreSQL in read-only mode and does not replace the generated HTML dashboard. Start it from PowerShell:
 

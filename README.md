@@ -11,7 +11,7 @@ A local batch data engineering project that moves cleaned Zomato CSV data from M
 
 **Warehouse snapshot verified 2026-12-13 · Dashboard period: January 2024–June 2026 · Currency: INR**
 
-[Open the dashboard snapshot](outputs/zomato-dashboard.html) (generated from the local warehouse; the repository does not host a live dashboard).
+[Open the published dashboard](https://dyvikk.github.io/Zomato-Data-Engineering/) (generated from the local warehouse snapshot).
 
 ![Zomato analytics dashboard with order volume, delivered sales, monthly sales, order status, and average review rating](outputs/linkedin-dashboard.png)
 
@@ -31,9 +31,9 @@ A local batch data engineering project that moves cleaned Zomato CSV data from M
 
 The repository includes a cleaner for the expected seven-file CSV layout. It writes standardized copies, keeps every row for audit, and leaves original input files and MinIO `raw` objects unchanged.
 
-## Dataset source and credit
+## Dataset source and privacy
 
-The Zomato dataset used for this project was supplied in this [Google Drive folder](https://drive.google.com/drive/folders/1_dwsOGOMeiklN4Xi6_wAJoQ7-OuKLnQM). The CSV files are kept outside this repository because of their size. Access depends on the folder's Google Drive sharing settings; make sure the intended audience can open it. Please follow the dataset's original license and sharing terms when downloading or redistributing it.
+The full source CSVs are kept outside this repository. The supplied `users.csv` includes names, email addresses, and password values, so treat the source data as sensitive and keep it in an access-restricted location. These fields are excluded from the typed analytics warehouse and from the dashboard. The repository contains only a small synthetic dataset for the reproducible demo.
 
 ## What is included
 
@@ -59,7 +59,7 @@ The processed menu data contains 273 rows whose restaurant ID has no match. Thos
 - For the full dataset: PostgreSQL and a `zomato_dw` database. The project table definitions are in [`sql/bootstrap.sql`](sql/bootstrap.sql).
 - For the full dataset: the CSV source files, provided separately. A small synthetic dataset is included for the self-contained demo below.
 
-The repository does not include the source dataset or a PostgreSQL database. You need to create the `zomato_dw` database separately; `sql/bootstrap.sql` creates the seven staging and seven typed project tables inside it. It only creates missing tables and does not change existing tables.
+The repository does not include the full source dataset or a PostgreSQL database. Obtain the source CSVs only through an authorized, access-restricted channel. You need to create the `zomato_dw` database separately; `sql/bootstrap.sql` creates the seven staging and seven typed project tables inside it. It only creates missing tables and does not change existing tables.
 
 ## Run a self-contained demo
 
@@ -143,7 +143,7 @@ From PowerShell in the cloned project folder:
 
 ### Prepare the full dataset
 
-Download the seven CSV files from the [dataset folder](https://drive.google.com/drive/folders/1_dwsOGOMeiklN4Xi6_wAJoQ7-OuKLnQM) into `data/source/`, using the filenames `food.csv`, `restaurant.csv`, `menu.csv`, `users.csv`, `reviews.csv`, `orders.csv`, and `order_items.csv`. Upload the originals to MinIO `raw` with a read-only preview first:
+Place the seven authorized CSV files into `data/source/`, using the filenames `food.csv`, `restaurant.csv`, `menu.csv`, `users.csv`, `reviews.csv`, `orders.csv`, and `order_items.csv`. Upload the originals to MinIO `raw` with a read-only preview first:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\upload_minio_csvs.py --directory data\source --bucket raw
@@ -205,7 +205,7 @@ Run the SQL in [`sql/analytics_starter.sql`](sql/analytics_starter.sql) against 
 
 ### Dashboard preview
 
-The [HTML dashboard snapshot](outputs/zomato-dashboard.html) and its preview are shown in the client summary above. The interactive Streamlit dashboard below reads current aggregate data from PostgreSQL when run locally.
+The dashboard snapshot and its preview are shown in the client summary above. The interactive Streamlit dashboard below reads current aggregate data from PostgreSQL when run locally.
 
 The project also includes an interactive Streamlit dashboard. It reads aggregated data from PostgreSQL in read-only mode and does not replace the generated HTML dashboard. Start it from PowerShell:
 
@@ -216,7 +216,7 @@ The project also includes an interactive Streamlit dashboard. It reads aggregate
 
 Streamlit opens the dashboard in your browser. If `ZOMATO_PG_PASSWORD` is blank in `.env`, enter the PostgreSQL password in the dashboard sidebar. Choose a date range, review order and sales charts, and use **Refresh data** after a warehouse refresh. Results are cached for up to five minutes unless refreshed manually.
 
-Regenerate [`outputs/zomato-dashboard.html`](outputs/zomato-dashboard.html) from current database values with:
+Regenerate `outputs/zomato-dashboard.html` from current database values with:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\refresh_zomato_dashboard.py
@@ -247,7 +247,7 @@ streamlit_app.py               Interactive read-only PostgreSQL dashboard
 ## Data and credentials
 
 - Do not commit `.env`, `.venv`, source CSVs, local reports, or editor settings.
-- The full source dataset is not distributed by this repository. Obtain and use it in accordance with its license and terms; the synthetic demo files are included for reproducibility.
+- The full source dataset is not distributed by this repository. It contains email and password fields; keep it access-restricted. The synthetic demo files are included for reproducibility.
 - The dashboard contains aggregate metrics; it does not include user contact details or review comments.
 - `.env.example` contains placeholders only. Never put real credentials in it.
 
